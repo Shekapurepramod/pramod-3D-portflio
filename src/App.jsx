@@ -1,580 +1,295 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import portfolio from "./data.js";
+import React, { useState, useEffect } from "react";
+import CloudScene from "./CloudScene";
+import portfolio from "./data";
 
-const CloudScene = lazy(() => import("./CloudScene.jsx"));
-const portraitSizes = "(max-width: 480px) 220px, (max-width: 1024px) 300px, 420px";
-const portraitWebpSrcSet = Object.entries(portfolio.image.webp)
-  .map(([width, path]) => `${path} ${width}w`)
-  .join(", ");
-const portraitJpgSrcSet = Object.entries(portfolio.image.jpg)
-  .map(([width, path]) => `${path} ${width}w`)
-  .join(", ");
+export default function App() {
+  const [activeStage, setActiveStage] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-const icons = {
-  github: (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 19.05 4.7 5.07 5.07 0 0 0 18.91 1S17.73.65 15 2.48a13.38 13.38 0 0 0-7 0C5.27.65 4.09 1 4.09 1a5.07 5.07 0 0 0-.14 3.7A5.44 5.44 0 0 0 2.5 7.52c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 8 17.12V22" />
-    </svg>
-  ),
-  linkedin: (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6ZM2 9h4v12H2zM4 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
-    </svg>
-  ),
-};
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    const timer = setInterval(() => {
+      setActiveStage((prev) => (prev + 1) % portfolio.pipeline.length);
+    }, 2000);
+    return () => clearInterval(timer);
   }, []);
-  return reduced;
-}
 
-function useTypingEffect(reduced) {
-  const [titleIndex, setTitleIndex] = useState(0);
-  const [text, setText] = useState(reduced ? portfolio.titles[0] : "");
-
-  useEffect(() => {
-    if (reduced) {
-      setText(portfolio.titles[0]);
-      return undefined;
-    }
-    let index = 0;
-    let deleting = false;
-    let timeout;
-    const type = () => {
-      const title = portfolio.titles[titleIndex];
-      index += deleting ? -1 : 1;
-      setText(title.slice(0, index));
-      let delay = deleting ? 38 : 82;
-      if (!deleting && index === title.length) {
-        deleting = true;
-        delay = 1400;
-      } else if (deleting && index === 0) {
-        deleting = false;
-        setTitleIndex((current) => (current + 1) % portfolio.titles.length);
-        delay = 260;
-      }
-      timeout = window.setTimeout(type, delay);
-    };
-    timeout = window.setTimeout(type, 450);
-    return () => window.clearTimeout(timeout);
-  }, [reduced, titleIndex]);
-
-  return text;
-}
-
-function Reveal({ children, className = "", delay = 0 }) {
-  const [visible, setVisible] = useState(false);
-  const elementRef = useRef(null);
-  useEffect(() => {
-    const element = elementRef.current;
-    if (!element) return undefined;
-    if (!("IntersectionObserver" in window)) {
-      setVisible(true);
-      return undefined;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -30px 0px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   return (
-    <div
-      className={`reveal ${visible ? "is-visible" : ""} ${className}`}
-      ref={elementRef}
-      style={{ "--reveal-delay": `${delay}ms` }}
-    >
-      {children}
+    <div className="relative min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500/30 selection:text-cyan-200">
+      {/* 3D Background Canvas */}
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-75">
+        <CloudScene />
+      </div>
+
+      {/* Subtle Radial Vignette */}
+      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.12),transparent_55%)]" />
+
+      {/* Sticky Glassmorphic Navbar */}
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/75 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
+          <a href="#top" className="flex items-center gap-3 font-semibold tracking-tight">
+            <span className="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20">
+              {portfolio.initials}
+            </span>
+            <span className="text-base sm:text-lg">{portfolio.name}</span>
+          </a>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300 md:hidden"
+            aria-label="Toggle menu"
+          >
+            {menuOpen ? "Close" : "Menu"}
+          </button>
+
+          <nav className="hidden items-center gap-7 text-sm text-slate-300 md:flex">
+            <a href="#about" className="transition hover:text-cyan-300">About</a>
+            <a href="#skills" className="transition hover:text-cyan-300">Skills</a>
+            <a href="#projects" className="transition hover:text-cyan-300">Projects</a>
+            <a href="#contact" className="transition hover:text-cyan-300">Contact</a>
+            <a
+              href={portfolio.links.github}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg bg-cyan-400 px-4 py-2 font-semibold text-slate-950 transition hover:bg-cyan-300"
+            >
+              GitHub
+            </a>
+          </nav>
+        </div>
+
+        {menuOpen && (
+          <div className="border-t border-white/10 bg-slate-950/95 px-5 py-4 md:hidden">
+            <div className="flex flex-col gap-3 text-sm text-slate-300">
+              <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+              <a href="#skills" onClick={() => setMenuOpen(false)}>Skills</a>
+              <a href="#projects" onClick={() => setMenuOpen(false)}>Projects</a>
+              <a href="#contact" onClick={() => setMenuOpen(false)}>Contact</a>
+              <a
+                href={portfolio.links.github}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block rounded-lg bg-cyan-400 px-4 py-2 text-center font-semibold text-slate-950"
+              >
+                GitHub
+              </a>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main id="top" className="relative z-10 mx-auto max-w-6xl px-5">
+        {/* Hero Section */}
+        <section className="py-20 sm:py-28">
+          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1 text-xs font-medium text-cyan-300">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
+            {portfolio.role}
+          </div>
+
+          <h1 className="mt-6 max-w-4xl text-4xl font-bold tracking-tight text-white sm:text-6xl">
+            Building dependable{" "}
+            <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
+              cloud infrastructure
+            </span>{" "}
+            &amp; automated pipelines.
+          </h1>
+
+          <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            {portfolio.intro}
+          </p>
+
+          {/* Interactive CI/CD Pipeline Pill Bar */}
+          <div className="mt-8 flex flex-wrap items-center gap-2">
+            {portfolio.pipeline.map((stage, idx) => (
+              <button
+                key={stage}
+                type="button"
+                onClick={() => setActiveStage(idx)}
+                className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold tracking-wide transition ${
+                  activeStage === idx
+                    ? "border-cyan-400 bg-cyan-400/20 text-cyan-200 shadow-sm shadow-cyan-500/20"
+                    : "border-white/10 bg-white/5 text-slate-400 hover:border-white/20"
+                }`}
+              >
+                {idx + 1}. {stage}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-10 flex flex-wrap gap-4">
+            <a
+              href="#projects"
+              className="rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 px-6 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110"
+            >
+              Explore Projects
+            </a>
+            <a
+              href={portfolio.links.linkedin}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white backdrop-blur transition hover:border-cyan-400/50 hover:bg-white/10"
+            >
+              LinkedIn Profile
+            </a>
+          </div>
+        </section>
+
+        {/* About, Education & Experience Bento */}
+        <section id="about" className="py-16">
+          <div className="mb-10">
+            <p className="text-xs font-semibold uppercase tracking-widest text-cyan-400">Background</p>
+            <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">About &amp; Credentials</h2>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-md md:col-span-2">
+              <h3 className="text-lg font-semibold text-white">Cloud &amp; DevOps Focus</h3>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                {portfolio.about.description}
+              </p>
+              <div className="mt-6 grid gap-4 border-t border-white/10 pt-5 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-slate-400">Education</p>
+                  <p className="mt-1 font-medium text-white">{portfolio.about.degree}</p>
+                  <p className="text-xs text-slate-400">
+                    {portfolio.about.institution} • {portfolio.about.years} • CGPA {portfolio.about.cgpa}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-slate-400">{portfolio.experience.title}</p>
+                  <p className="mt-1 text-xs text-cyan-300">{portfolio.experience.dates}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    {portfolio.experience.description}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-md">
+              <h3 className="text-lg font-semibold text-white">Certifications</h3>
+              <ul className="mt-4 space-y-3">
+                {portfolio.certifications.map((cert) => (
+                  <li
+                    key={cert}
+                    className="flex items-start gap-2.5 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3 text-sm text-cyan-100"
+                  >
+                    <span className="mt-0.5 text-cyan-400">✓</span>
+                    <span>{cert}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* Skills Matrix */}
+        <section id="skills" className="py-16">
+          <div className="mb-10">
+            <p className="text-xs font-semibold uppercase tracking-widest text-cyan-400">Tech Stack</p>
+            <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">Skills &amp; Tooling</h2>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {portfolio.skills.map((group) => (
+              <div
+                key={group.name}
+                className="rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-md transition hover:-translate-y-1 hover:border-cyan-400/40"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-white">{group.name}</h3>
+                  <span className="font-mono text-xs font-bold text-cyan-400">{group.mark}</span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {group.tools.map((tool) => (
+                    <span
+                      key={tool}
+                      className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-300"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Projects Section */}
+        <section id="projects" className="py-16">
+          <div className="mb-10">
+            <p className="text-xs font-semibold uppercase tracking-widest text-cyan-400">Hands-On Work</p>
+            <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">Featured Projects</h2>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-3">
+            {portfolio.projects.map((project) => (
+              <article
+                key={project.number}
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-md transition hover:-translate-y-1 hover:border-cyan-400/50"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-cyan-400">
+                    <span className="font-mono text-xs font-bold">PROJECT {project.number}</span>
+                    <span className="text-lg transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                      {project.icon}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 text-lg font-semibold text-white">{project.title}</h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+                    {project.description}
+                  </p>
+                </div>
+
+                <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-4">
+                  {project.tools.map((tool) => (
+                    <span
+                      key={tool}
+                      className="rounded-md bg-cyan-400/10 px-2.5 py-1 text-xs font-medium text-cyan-300"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Contact & Footer */}
+        <section id="contact" className="py-16">
+          <div className="rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-900/90 to-slate-950/90 p-8 text-center backdrop-blur-md sm:p-12">
+            <p className="text-xs font-semibold uppercase tracking-widest text-cyan-400">Get In Touch</p>
+            <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+              Open to Cloud &amp; DevOps Opportunities
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300">
+              Looking for an entry-level DevOps or Cloud Engineer who loves automating workflows and building reliable systems? Let&apos;s connect.
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-4">
+              <a
+                href={portfolio.links.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-cyan-400 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+              >
+                Connect on LinkedIn
+              </a>
+              <a
+                href={portfolio.links.github}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:border-cyan-400/50"
+              >
+                View GitHub
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="relative z-10 border-t border-white/10 py-8 text-center text-xs text-slate-500">
+        © {new Date().getFullYear()} {portfolio.name}. Built with React, Three.js &amp; Tailwind CSS.
+      </footer>
     </div>
   );
 }
-
-function downloadResume() {
-  const resume = [
-    portfolio.name,
-    portfolio.role,
-    "",
-    portfolio.email,
-    portfolio.links.linkedin,
-    portfolio.links.github,
-    "",
-    "PROFILE",
-    portfolio.intro,
-    portfolio.about.description,
-    "",
-    "EDUCATION",
-    `${portfolio.about.degree} — ${portfolio.about.institution} (${portfolio.about.years})`,
-    `CGPA: ${portfolio.about.cgpa}`,
-    "",
-    "SKILLS",
-    ...portfolio.skills.map((skill) => `${skill.name}: ${skill.tools.join(", ")}`),
-    "",
-    "EXPERIENCE",
-    `${portfolio.experience.title} | ${portfolio.experience.dates}`,
-    portfolio.experience.description,
-    "",
-    "PROJECTS",
-    ...portfolio.projects.flatMap((project) => [
-      project.title,
-      project.description,
-      `Technologies: ${project.tools.join(", ")}`,
-      "",
-    ]),
-    "CERTIFICATIONS",
-    ...portfolio.certifications.map((certification) => `- ${certification}`),
-  ].join("\n");
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([resume], { type: "text/plain;charset=utf-8" }));
-  link.download = "Pramod-Shekapure-Resume.txt";
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-function sanitize(value, maxLength) {
-  return value
-    .replace(/<[^>]*>/g, "")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-    .trim()
-    .slice(0, maxLength);
-}
-
-function ContactForm() {
-  const [status, setStatus] = useState("");
-
-  function handleSubmit(event) {
-    event.preventDefault();
-    setStatus("");
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const name = sanitize(String(data.get("name") || ""), 80);
-    const email = sanitize(String(data.get("email") || ""), 254);
-    const message = sanitize(String(data.get("message") || ""), 2000);
-    if (!name || !email || !message) {
-      setStatus("Please complete each field before sending.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStatus("Please enter a valid email address.");
-      return;
-    }
-    const subject = encodeURIComponent(`Portfolio message from ${name}`);
-    const body = encodeURIComponent(`From: ${name}\nEmail: ${email}\n\n${message}`);
-    window.location.href = `mailto:${portfolio.email}?subject=${subject}&body=${body}`;
-    setStatus("Your email app is opening with your message.");
-    form.reset();
-  }
-
-  return (
-    <form className="contact-form" onSubmit={handleSubmit} noValidate>
-      <label>
-        <span>Your name</span>
-        <input name="name" type="text" autoComplete="name" maxLength="80" required placeholder="Jane Smith" />
-      </label>
-      <label>
-        <span>Email address</span>
-        <input name="email" type="email" autoComplete="email" maxLength="254" required placeholder="jane@example.com" />
-      </label>
-      <label>
-        <span>Message</span>
-        <textarea name="message" rows="4" maxLength="2000" required placeholder="Tell me a little about what you have in mind..." />
-      </label>
-      <div className="form-footer">
-        <p className="form-status" role="status">{status}</p>
-        <button className="button button-primary submit-button" type="submit">
-          Send a message <span aria-hidden="true">↗</span>
-        </button>
-      </div>
-      <p className="form-note">Your message opens in your email app — no data is stored here.</p>
-    </form>
-  );
-}
-
-function SocialLink({ platform }) {
-  return (
-    <a
-      className="social-link"
-      href={portfolio.links[platform]}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Visit Pramod on ${platform}`}
-    >
-      {icons[platform]}
-      <span>{platform}</span>
-      <span aria-hidden="true">↗</span>
-    </a>
-  );
-}
-
-function App() {
-  const reducedMotion = useReducedMotion();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [imageAvailable, setImageAvailable] = useState(true);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const typedTitle = useTypingEffect(reducedMotion);
-  const lowEndDevice = Boolean(
-    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) ||
-    (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2) ||
-    navigator.connection?.saveData,
-  );
-  const use3D = !reducedMotion && !lowEndDevice;
-
-  function tiltPortrait(event) {
-    if (reducedMotion || lowEndDevice) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width;
-    const y = (event.clientY - bounds.top) / bounds.height;
-    event.currentTarget.style.setProperty("--portrait-tilt-x", `${(0.5 - y) * 5}deg`);
-    event.currentTarget.style.setProperty("--portrait-tilt-y", `${(x - 0.5) * 5}deg`);
-  }
-
-  function resetPortraitTilt(event) {
-    event.currentTarget.style.setProperty("--portrait-tilt-x", "0deg");
-    event.currentTarget.style.setProperty("--portrait-tilt-y", "0deg");
-  }
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const updateVisibility = () => root.classList.toggle("page-hidden", document.hidden);
-    root.classList.toggle("low-end-device", lowEndDevice);
-    updateVisibility();
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () => {
-      root.classList.remove("low-end-device", "page-hidden");
-      document.removeEventListener("visibilitychange", updateVisibility);
-    };
-  }, [lowEndDevice]);
-
-  useEffect(() => {
-    const cards = document.querySelectorAll("[data-tilt]");
-    const supportsHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    if (reducedMotion || !supportsHover) return undefined;
-    const handlers = [];
-    cards.forEach((card) => {
-      const move = (event) => {
-        const bounds = card.getBoundingClientRect();
-        const x = (event.clientX - bounds.left) / bounds.width;
-        const y = (event.clientY - bounds.top) / bounds.height;
-        card.style.setProperty("--tilt-x", `${(0.5 - y) * 5}deg`);
-        card.style.setProperty("--tilt-y", `${(x - 0.5) * 5}deg`);
-      };
-      const reset = () => {
-        card.style.setProperty("--tilt-x", "0deg");
-        card.style.setProperty("--tilt-y", "0deg");
-      };
-      card.addEventListener("pointermove", move);
-      card.addEventListener("pointerleave", reset);
-      handlers.push([card, move, reset]);
-    });
-    return () => handlers.forEach(([card, move, reset]) => {
-      card.removeEventListener("pointermove", move);
-      card.removeEventListener("pointerleave", reset);
-    });
-  }, [reducedMotion]);
-
-  const navItems = [
-    ["About", "#about"],
-    ["Skills", "#skills"],
-    ["Projects", "#projects"],
-    ["Experience", "#experience"],
-    ["Contact", "#contact"],
-  ];
-
-  return (
-    <>
-      <div className="site-shell">
-        <header className="site-header">
-          <a className="brand" href="#home" aria-label={`${portfolio.name}, home`}>
-            <span className="brand-mark">P<span>.</span></span>
-            <span className="brand-name">{portfolio.name}</span>
-          </a>
-          <button
-            className={`menu-toggle ${menuOpen ? "is-open" : ""}`}
-            type="button"
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span /><span />
-          </button>
-          <nav className={`main-nav ${menuOpen ? "nav-open" : ""}`} aria-label="Main navigation">
-            {navItems.map(([label, href]) => (
-              <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
-            ))}
-            <a className="nav-cta" href="#contact" onClick={() => setMenuOpen(false)}>
-              Let&apos;s talk <span aria-hidden="true">↗</span>
-            </a>
-          </nav>
-        </header>
-
-        <main>
-          <section className="hero-section section-wrap" id="home">
-            <div className="hero-grid">
-              <div className="hero-copy">
-                <p className="eyebrow"><span className="eyebrow-dot" /> CLOUD · AUTOMATION · DELIVERY</p>
-                <h1>Building what&apos;s<br />next, <span className="text-gradient">in the cloud.</span></h1>
-                <p className="hero-role">
-                  <span className="role-prefix">I&apos;m a </span>
-                  <span className="typing-text">{typedTitle}</span>
-                  <span className="typing-cursor" aria-hidden="true" />
-                </p>
-                <p className="hero-intro">{portfolio.intro}</p>
-                <div className="hero-actions">
-                  <a className="button button-primary" href="#projects">
-                    View projects <span aria-hidden="true">↗</span>
-                  </a>
-                  <button className="button button-quiet" type="button" onClick={downloadResume}>
-                    <span className="download-icon" aria-hidden="true">↓</span>
-                    Download resume
-                  </button>
-                </div>
-                <div className="hero-socials">
-                  <span>Find me on</span>
-                  <SocialLink platform="linkedin" />
-                  <span className="social-divider" />
-                  <SocialLink platform="github" />
-                </div>
-              </div>
-              <div className={`hero-visual ${use3D ? "has-3d" : "no-3d"}`}>
-                <div className="visual-glow" />
-                {use3D ? (
-                  <Suspense fallback={<div className="scene-loading" aria-hidden="true" />}>
-                    <CloudScene />
-                  </Suspense>
-                ) : (
-                  <div className="static-cloud-art" aria-hidden="true">
-                    <span className="static-cloud">☁</span>
-                    <span className="static-box" />
-                    <span className="static-server"><i /><i /><i /></span>
-                    <span className="static-orbit" />
-                  </div>
-                )}
-                <div className="visual-label label-cloud"><span className="label-dot" /> cloud ready</div>
-                <div className="visual-label label-deploy"><span>↗</span> deploy with confidence</div>
-                <div className="visual-coordinates">INFRA / 001</div>
-                <div className="portrait-wrap">
-                  <div
-                    className={`portrait-shell ${imageLoaded ? "is-loaded" : ""}`}
-                    onPointerMove={tiltPortrait}
-                    onPointerLeave={resetPortraitTilt}
-                    onPointerUp={resetPortraitTilt}
-                  >
-                    {imageAvailable && (
-                      <img
-                        className="portrait-placeholder"
-                        src={portfolio.image.placeholder}
-                        width="32"
-                        height="40"
-                        alt=""
-                        aria-hidden="true"
-                      />
-                    )}
-                    {imageAvailable ? (
-                      <picture className="portrait-picture">
-                        <source type="image/webp" srcSet={portraitWebpSrcSet} sizes={portraitSizes} />
-                        <img
-                          className={`portrait-image ${imageLoaded ? "is-loaded" : ""}`}
-                          src={portfolio.image.jpg[400]}
-                          srcSet={portraitJpgSrcSet}
-                          sizes={portraitSizes}
-                          width="1200"
-                          height="1500"
-                          loading="eager"
-                          fetchpriority="high"
-                          decoding="async"
-                          alt={portfolio.image.alt}
-                          onLoad={() => setImageLoaded(true)}
-                          onError={() => setImageAvailable(false)}
-                        />
-                      </picture>
-                    ) : (
-                      <div className="portrait-fallback" aria-hidden="true">{portfolio.initials}</div>
-                    )}
-                    <span className="portrait-orbit orbit-one" />
-                    <span className="portrait-orbit orbit-two" />
-                  </div>
-                  <div className="portrait-caption">
-                    <span className="caption-dot" />
-                    <span>Curious mind. Cloud first.</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <a className="scroll-cue" href="#about"><span /> Scroll to explore</a>
-            <div className="hero-index">01 <span /> 06</div>
-          </section>
-
-          <section className="section-wrap about-section" id="about">
-            <Reveal>
-              <div className="section-heading">
-                <p className="section-kicker">01 / A LITTLE ABOUT ME</p>
-                <h2>Curiosity, meet <span className="text-gradient">infrastructure.</span></h2>
-              </div>
-              <div className="about-grid">
-                <div className="about-copy">
-                  <p>{portfolio.about.description}</p>
-                  <div className="about-footnote"><span className="tiny-spark">✳</span> Learning in public. Shipping with care.</div>
-                </div>
-                <div className="education-card glass-card" data-tilt>
-                  <div className="education-top"><span className="card-overline">EDUCATION</span><span className="education-icon">⌂</span></div>
-                  <h3>{portfolio.about.degree}</h3>
-                  <p>{portfolio.about.institution} <span>·</span> {portfolio.about.years}</p>
-                  <div className="education-bottom"><span>CGPA</span><strong>{portfolio.about.cgpa}</strong></div>
-                  <span className="card-watermark">BCA</span>
-                </div>
-              </div>
-            </Reveal>
-          </section>
-
-          <section className="section-wrap skills-section" id="skills">
-            <Reveal>
-              <div className="section-heading section-heading-row">
-                <div>
-                  <p className="section-kicker">02 / TOOLS I WORK WITH</p>
-                  <h2>My <span className="text-gradient">toolkit.</span></h2>
-                </div>
-                <p className="section-aside">The right tool, used thoughtfully,<br />makes the hard things simpler.</p>
-              </div>
-              <div className="skills-grid">
-                {portfolio.skills.map((skill, index) => (
-                  <article className="skill-card glass-card" data-tilt key={skill.name} style={{ "--card-index": index }}>
-                    <div className="skill-card-top">
-                      <span className="skill-number">{skill.mark}</span>
-                      <span className="skill-mark" aria-hidden="true">{["☁", "⌘", "</>", "▤", "◉", "◌"][index]}</span>
-                    </div>
-                    <h3>{skill.name}</h3>
-                    <div className="skill-tags">
-                      {skill.tools.map((tool) => <span className="skill-tag" key={tool}>{tool}</span>)}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </Reveal>
-          </section>
-
-          <section className="section-wrap pipeline-section" aria-label="Continuous delivery workflow">
-            <Reveal>
-              <div className="pipeline-heading">
-                <span className="section-kicker">A BETTER WAY TO SHIP</span>
-                <span className="pipeline-live"><i /> AUTOMATION IN MOTION</span>
-              </div>
-              <div className="pipeline-track">
-                {portfolio.pipeline.map((step, index) => (
-                  <div className="pipeline-step" key={step}>
-                    <div className="pipeline-node">
-                      <span className="pipeline-icon">{["⌘", "▣", "✓", "↗", "◉"][index]}</span>
-                      <span className="pipeline-node-dot" />
-                    </div>
-                    <span className="pipeline-label">{step}</span>
-                    {index < portfolio.pipeline.length - 1 && <span className="pipeline-connector"><i /></span>}
-                  </div>
-                ))}
-              </div>
-            </Reveal>
-          </section>
-
-          <section className="section-wrap projects-section" id="projects">
-            <Reveal>
-              <div className="section-heading section-heading-row">
-                <div>
-                  <p className="section-kicker">03 / SELECTED WORK</p>
-                  <h2>Things I&apos;ve <span className="text-gradient">built.</span></h2>
-                </div>
-                <span className="project-count">03 <span>PROJECTS</span></span>
-              </div>
-              <div className="projects-grid">
-                {portfolio.projects.map((project, index) => (
-                  <article className="project-card glass-card" data-tilt key={project.number}>
-                    <div className="project-visual">
-                      <span className="project-visual-number">PROJECT / {project.number}</span>
-                      <span className={`project-glyph glyph-${index}`} aria-hidden="true">{project.icon}</span>
-                      <span className="project-visual-orbit orbit-a" />
-                      <span className="project-visual-orbit orbit-b" />
-                      <span className="project-open" aria-hidden="true">↗</span>
-                    </div>
-                    <div className="project-content">
-                      <div className="project-title-line"><span>{project.number}</span><h3>{project.title}</h3></div>
-                      <p>{project.description}</p>
-                      <div className="project-tools">{project.tools.map((tool) => <span key={tool}>{tool}</span>)}</div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </Reveal>
-          </section>
-
-          <section className="section-wrap experience-section" id="experience">
-            <Reveal>
-              <div className="section-heading">
-                <p className="section-kicker">04 / LEARNING BY DOING</p>
-                <h2>Practice makes <span className="text-gradient">progress.</span></h2>
-              </div>
-              <div className="experience-card glass-card">
-                <div className="experience-marker"><span /></div>
-                <div className="experience-content">
-                  <div className="experience-meta"><span>TRAINING</span><span>{portfolio.experience.dates}</span></div>
-                  <h3>{portfolio.experience.title}</h3>
-                  <p>{portfolio.experience.description}</p>
-                  <div className="experience-tags"><span>100+ lab hours</span><span>AWS</span><span>CI/CD</span><span>Capstone</span></div>
-                </div>
-                <div className="experience-stamp"><strong>100<span>+</span></strong><span>HOURS<br />HANDS-ON</span></div>
-              </div>
-              <div className="certification-row">
-                <span className="certification-label">CERTIFICATIONS</span>
-                {portfolio.certifications.map((certification) => (
-                  <span className="certification-pill" key={certification}><span>✳</span>{certification}</span>
-                ))}
-              </div>
-            </Reveal>
-          </section>
-
-          <section className="contact-section" id="contact">
-            <div className="section-wrap">
-              <Reveal>
-                <div className="contact-topline">
-                  <p className="section-kicker">05 / YOUR NEXT GREAT IDEA</p>
-                  <span className="contact-spark">✳</span>
-                </div>
-                <div className="contact-grid">
-                  <div className="contact-copy">
-                    <h2>Let&apos;s make<br />something <span className="text-gradient">work.</span></h2>
-                    <p>Have a role, a project, or a tricky cloud question? My inbox is open.</p>
-                    <div className="contact-socials">
-                      <SocialLink platform="linkedin" />
-                      <SocialLink platform="github" />
-                    </div>
-                  </div>
-                  <ContactForm />
-                </div>
-              </Reveal>
-            </div>
-          </section>
-        </main>
-
-        <footer className="site-footer section-wrap">
-          <a className="brand footer-brand" href="#home">
-            <span className="brand-mark">P<span>.</span></span>
-            <span className="brand-name">{portfolio.name}</span>
-          </a>
-          <span className="footer-note">Made with curiosity &amp; a little caffeine.</span>
-          <a className="back-top" href="#home">Back to top <span>↑</span></a>
-          <span className="footer-copyright">© {new Date().getFullYear()} {portfolio.name}</span>
-        </footer>
-      </div>
-    </>
-  );
-}
-
-export default App;
